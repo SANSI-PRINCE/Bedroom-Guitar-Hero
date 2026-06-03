@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Guitar Musical Engine</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f5f1ea;
+  color: #222;
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.hero {
+  margin-bottom: 18px;
+}
+
+.hero h1 {
+  margin: 0 0 6px;
+  font-size: 32px;
+}
+
+.hero p {
+  margin: 0;
+  color: #666;
+}
+
+.panel {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+input,
+select,
+button {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #bbb;
+  margin-left: 4px;
+  font-size: 14px;
+}
+
+button {
+  background: #222;
+  color: white;
+  cursor: pointer;
+  border: none;
+  min-width: 88px;
+}
+
+button:hover {
+  background: #444;
+}
+
+button.secondary {
+  background: #eee;
+  color: #222;
+}
+
+button.secondary:hover {
+  background: #ddd;
+}
+
+.question {
+  font-size: 24px;
+  font-weight: bold;
+  margin-top: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.result {
+  min-height: 26px;
+  font-size: 18px;
+  margin-top: 8px;
+  color: #444;
+}
+
+.fretboard-wrapper {
+  overflow-x: auto;
+  padding: 24px 0;
+}
+
+svg {
+  display: block;
+  background: #d7b98e;
+  border-radius: 14px;
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.15);
+  touch-action: manipulation;
+}
+
+.string {
+  stroke: #222;
+}
+
+.fret {
+  stroke: #eee;
+  stroke-width: 5;
+}
+
+.click-zone {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.marker-circle {
+  fill: transparent;
+  stroke-width: 4;
+}
+
+.anchor-circle {
+  fill: #222;
+  stroke: #222;
+}
+
+.correct-circle {
+  stroke: #2ecc71;
+}
+
+.answer-circle {
+  stroke: #f1c40f;
+}
+
+.wrong-circle {
+  stroke: #e74c3c;
+  animation: blink 0.25s alternate 4;
+}
+
+@keyframes blink {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
+}
+
+.note-text {
+  font-size: 17px;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.anchor-text {
+  fill: white;
+}
+
+.path-note {
+  font-size: 13px;
+  color: #777;
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  body {
+    padding: 14px;
+  }
+
+  .hero h1 {
+    font-size: 24px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .question {
+    font-size: 20px;
+  }
+
+  input,
+  select,
+  button {
+    font-size: 14px;
+  }
+}
+</style>
+</head>
+
+<body>
+<main class="app">
+  <header class="hero">
+    <h1>Guitar Musical Engine</h1>
+    <p>首调指板随机发射练习</p>
+  </header>
+
+  <section class="panel">
+    <div class="control-row">
+      <label>
+        练习应用：
+        <select id="exerciseApp">
+          <option value="random-target" selected>首调指板随机发射练习</option>
+          <option value="voicing">Voicing 练习（预留）</option>
+          <option value="arpeggio">琶音练习（预留）</option>
+          <option value="fixed-scale">固定调音阶发射练习（预留）</option>
+        </select>
+      </label>
+
+      <label>
+        前面几品 x：
+        <input id="beforeFrets" type="number" value="1" min="0" max="12" />
+      </label>
+
+      <label>
+        后面几品 y：
+        <input id="afterFrets" type="number" value="2" min="0" max="12" />
+      </label>
+
+      <label>
+        题目音：
+        <select id="anchorDegree"></select>
+      </label>
+    </div>
+
+    <div class="control-row">
+      <label>
+        模式：
+        <select id="stringMode">
+          <option value="guitar" selected>吉他模式：6弦</option>
+          <option value="bass">贝斯模式：贝斯/低四弦</option>
+        </select>
+      </label>
+
+      <label>
+        <input id="advancedMode" type="checkbox" />
+        进阶模式
+      </label>
+
+      <label>
+        <input id="intervalHint" type="checkbox" />
+        显示音程提示
+      </label>
+    </div>
+
+    <div class="button-row">
+      <button id="nextButton">下一题</button>
+      <button id="showAnswerButton" class="secondary">显示答案</button>
+    </div>
+
+    <div class="question" id="questionText">点击“下一题”开始</div>
+    <div class="result" id="resultText"></div>
+    <div class="path-note">这个 index.html 是可直接双击运行版；模块化源码在 core/ 和 exercises/ 里。</div>
+  </section>
+
+  <section class="panel">
+    <div class="fretboard-wrapper">
+      <svg id="fretboard"></svg>
+    </div>
+  </section>
+</main>
+
+<script>
+const DEGREE_TO_SEMITONE = {
+  "1": 0,
+  "♭2": 1,
+  "2": 2,
+  "♭3": 3,
+  "3": 4,
+  "4": 5,
+  "#4": 6,
+  "♭5": 6,
+  "5": 7,
+  "♭6": 8,
+  "6": 9,
+  "♭7": 10,
+  "7": 11
+};
+
+const BASIC_DEGREES = ["1", "2", "3", "4", "5", "6", "7"];
+
+const ADVANCED_DEGREES = [
+  "1", "♭2", "2", "♭3", "3", "4", "#4", "5", "♭6", "6", "♭7", "7"
+];
+
+const INTERVAL_NAMES = {
+  0: "同音",
+  1: "小二度",
+  2: "大二度",
+  3: "小三度",
+  4: "大三度",
+  5: "纯四度",
+  6: "增四度 / 减五度",
+  7: "纯五度",
+  8: "小六度",
+  9: "大六度",
+  10: "小七度",
+  11: "大七度"
+};
+
+const GUITAR_STRINGS = [
+  { label: "1弦", semi: 4 },
+  { label: "2弦", semi: 11 },
+  { label: "3弦", semi: 7 },
+  { label: "4弦", semi: 2 },
+  { label: "5弦", semi: 9 },
+  { label: "6弦", semi: 4 }
+];
+
+const BASS_STRINGS = [
+  { label: "3弦", semi: 7 },
+  { label: "4弦", semi: 2 },
+  { label: "5弦", semi: 9 },
+  { label: "6弦", semi: 4 }
+];
+
+let current = null;
+let correctClicks = new Set();
+let wrongFlash = null;
+
+const els = {
+  exerciseApp: document.getElementById("exerciseApp"),
+  beforeFrets: document.getElementById("beforeFrets"),
+  afterFrets: document.getElementById("afterFrets"),
+  anchorDegree: document.getElementById("anchorDegree"),
+  stringMode: document.getElementById("stringMode"),
+  advancedMode: document.getElementById("advancedMode"),
+  intervalHint: document.getElementById("intervalHint"),
+  nextButton: document.getElementById("nextButton"),
+  showAnswerButton: document.getElementById("showAnswerButton"),
+  questionText: document.getElementById("questionText"),
+  resultText: document.getElementById("resultText"),
+  fretboard: document.getElementById("fretboard")
+};
+
+function mod12(value) {
+  return ((value % 12) + 12) % 12;
+}
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randomItem(items) {
+  return items[randInt(0, items.length - 1)];
+}
+
+function pointKey(row, col) {
+  return `${row}-${col}`;
+}
+
+function getActiveDegrees() {
+  return els.advancedMode.checked ? ADVANCED_DEGREES : BASIC_DEGREES;
+}
+
+function getStringsByMode() {
+  return els.stringMode.value === "bass" ? BASS_STRINGS : GUITAR_STRINGS;
+}
+
+function getDegreeLabel(degree) {
+  if (degree === "#4") return "#4 / ♭5";
+  return degree;
+}
+
+function getIntervalName(fromDegree, toDegree) {
+  const from = DEGREE_TO_SEMITONE[fromDegree];
+  const to = DEGREE_TO_SEMITONE[toDegree];
+  return INTERVAL_NAMES[mod12(to - from)];
+}
+
+function getIntervalHint(anchorDegree, targetDegree) {
+  return `${anchorDegree} → ${targetDegree}：${getIntervalName(anchorDegree, targetDegree)} ｜ ${targetDegree} → ${anchorDegree}：${getIntervalName(targetDegree, anchorDegree)}`;
+}
+
+function updateAnchorOptions() {
+  const select = els.anchorDegree;
+  const previous = select.value;
+  const degrees = getActiveDegrees();
+
+  select.innerHTML = "";
+
+  const randomOption = document.createElement("option");
+  randomOption.value = "random";
+  randomOption.textContent = "随机";
+  select.appendChild(randomOption);
+
+  degrees.forEach(degree => {
+    const option = document.createElement("option");
+    option.value = degree;
+    option.textContent = getDegreeLabel(degree);
+    select.appendChild(option);
+  });
+
+  if (previous === "random" || degrees.includes(previous)) {
+    select.value = previous || "random";
+  } else {
+    select.value = "random";
+  }
+}
+
+function getAnchorDegree() {
+  const value = els.anchorDegree.value;
+  const activeDegrees = getActiveDegrees();
+
+  if (value === "random") return randomItem(activeDegrees);
+  if (!activeDegrees.includes(value)) return randomItem(activeDegrees);
+
+  return value;
+}
+
+function getRandomTargetDegree(anchorDegree) {
+  const activeDegrees = getActiveDegrees();
+  let target = randomItem(activeDegrees);
+
+  while (target === anchorDegree) {
+    target = randomItem(activeDegrees);
+  }
+
+  return target;
+}
+
+function updateQuestionText() {
+  if (!current) {
+    if (els.exerciseApp.value === "random-target") {
+      els.questionText.innerText = "点击“下一题”开始";
+    } else {
+      els.questionText.innerText = "当前练习尚未实现，请选择“首调指板随机发射练习”。";
+    }
+    return;
+  }
+
+  const hint = els.intervalHint.checked
+    ? `\n${getIntervalHint(current.anchorDegree, current.targetDegree)}`
+    : "";
+
+  els.questionText.innerText =
+    `已知黑色位置是 ${current.anchorDegree} 音，请找到所有 ${current.targetDegree} 音${hint}`;
+}
+
+function isSupportedApp() {
+  return els.exerciseApp.value === "random-target";
+}
+
+function updateAppPreview() {
+  if (!isSupportedApp()) {
+    current = null;
+    els.resultText.innerText = "当前练习尚未实现，仅作界面预留使用。";
+    updateQuestionText();
+    drawEmpty();
+  } else {
+    els.resultText.innerText = "";
+    if (!current) {
+      updateQuestionText();
+      drawEmpty();
+    }
+  }
+}
+
+function newQuestion() {
+  if (!isSupportedApp()) {
+    current = null;
+    updateQuestionText();
+    els.resultText.innerText = "当前练习尚未实现，请先切换回“首调指板随机发射练习”。";
+    drawEmpty();
+    return;
+  }
+  const before = Number(els.beforeFrets.value);
+  const after = Number(els.afterFrets.value);
+  const totalFrets = before + after + 1;
+
+  const strings = getStringsByMode();
+  const anchorDegree = getAnchorDegree();
+  const targetDegree = getRandomTargetDegree(anchorDegree);
+
+  current = {
+    before,
+    after,
+    totalFrets,
+    strings,
+    anchorDegree,
+    targetDegree,
+    anchorCol: before,
+    anchorRow: randInt(0, strings.length - 1),
+    revealed: false
+  };
+
+  correctClicks = new Set();
+  wrongFlash = null;
+
+  updateQuestionText();
+  els.resultText.innerText = "";
+  drawFretboard();
+}
+
+function pointDegree(row, col) {
+  const anchorSemi = DEGREE_TO_SEMITONE[current.anchorDegree];
+  const anchorStringSemi = current.strings[current.anchorRow].semi;
+  const pointStringSemi = current.strings[row].semi;
+
+  const fretDiff = col - current.anchorCol;
+  const stringDiff = pointStringSemi - anchorStringSemi;
+  const pointSemi = mod12(anchorSemi + fretDiff + stringDiff);
+
+  for (const degree of getActiveDegrees()) {
+    if (DEGREE_TO_SEMITONE[degree] === pointSemi) {
+      return degree;
+    }
+  }
+
+  return null;
+}
+
+function isCorrect(row, col) {
+  return pointDegree(row, col) === current.targetDegree;
+}
+
+function getAllAnswers() {
+  const answers = [];
+
+  for (let r = 0; r < current.strings.length; r++) {
+    for (let c = 0; c < current.totalFrets; c++) {
+      if (isCorrect(r, c)) answers.push(pointKey(r, c));
+    }
+  }
+
+  return answers;
+}
+
+function handleClick(row, col) {
+  if (!current) return;
+
+  const key = pointKey(row, col);
+
+  if (isCorrect(row, col)) {
+    correctClicks.add(key);
+    els.resultText.innerText = "正确，继续找。";
+  } else {
+    wrongFlash = { row, col };
+    els.resultText.innerText = "不对。";
+
+    setTimeout(() => {
+      wrongFlash = null;
+      drawFretboard();
+    }, 700);
+  }
+
+  const allAnswers = getAllAnswers();
+  const completed = allAnswers.length > 0 && allAnswers.every(k => correctClicks.has(k));
+
+  if (completed) {
+    els.resultText.innerText = "全部正确！自动进入下一题。";
+    drawFretboard();
+    setTimeout(newQuestion, 900);
+    return;
+  }
+
+  drawFretboard();
+}
+
+function showAnswers() {
+  if (!current) return;
+  current.revealed = true;
+  drawFretboard();
+}
+
+function drawEmpty() {
+  const svg = els.fretboard;
+  svg.setAttribute("width", 560);
+  svg.setAttribute("height", 330);
+  svg.innerHTML = "";
+}
+
+function drawFretboard() {
+  if (!current) {
+    drawEmpty();
+    return;
+  }
+
+  const svg = els.fretboard;
+  const fretW = 110;
+  const stringH = 52;
+  const marginX = 60;
+  const marginY = 45;
+
+  const cols = current.totalFrets;
+  const rows = current.strings.length;
+  const width = marginX * 2 + cols * fretW;
+  const height = marginY * 2 + (rows - 1) * stringH;
+
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.innerHTML = "";
+
+  for (let i = 0; i <= cols; i++) {
+    const x = marginX + i * fretW;
+    svg.insertAdjacentHTML(
+      "beforeend",
+      `<line class="fret" x1="${x}" y1="${marginY - 20}" x2="${x}" y2="${height - marginY + 20}" />`
+    );
+  }
+
+  for (let r = 0; r < rows; r++) {
+    const y = marginY + r * stringH;
+    const stringWidth = 1.2 + r * 0.55;
+    svg.insertAdjacentHTML(
+      "beforeend",
+      `<line class="string" x1="${marginX}" y1="${y}" x2="${width - marginX}" y2="${y}" stroke-width="${stringWidth}" />`
+    );
+  }
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = marginX + c * fretW + fretW / 2;
+      const y = marginY + r * stringH;
+      const key = pointKey(r, c);
+
+      const isAnchor = r === current.anchorRow && c === current.anchorCol;
+      const isCorrectClicked = correctClicks.has(key);
+      const isWrongFlashing = wrongFlash && wrongFlash.row === r && wrongFlash.col === c;
+      const shouldReveal = current.revealed && isCorrect(r, c) && !isAnchor;
+
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("class", "click-zone");
+      rect.setAttribute("x", x - fretW / 2);
+      rect.setAttribute("y", y - stringH / 2);
+      rect.setAttribute("width", fretW);
+      rect.setAttribute("height", stringH);
+      rect.addEventListener("click", () => handleClick(r, c));
+      svg.appendChild(rect);
+
+      if (isAnchor) {
+        svg.insertAdjacentHTML(
+          "beforeend",
+          `<circle class="anchor-circle" cx="${x}" cy="${y}" r="19"></circle>
+           <text class="note-text anchor-text" x="${x}" y="${y}">${current.anchorDegree}</text>`
+        );
+      }
+
+      if (isCorrectClicked) {
+        svg.insertAdjacentHTML(
+          "beforeend",
+          `<circle class="marker-circle correct-circle" cx="${x}" cy="${y}" r="21"></circle>`
+        );
+      }
+
+      if (shouldReveal) {
+        svg.insertAdjacentHTML(
+          "beforeend",
+          `<circle class="marker-circle answer-circle" cx="${x}" cy="${y}" r="21"></circle>
+           <text class="note-text" x="${x}" y="${y}">${current.targetDegree}</text>`
+        );
+      }
+
+      if (isWrongFlashing) {
+        svg.insertAdjacentHTML(
+          "beforeend",
+          `<circle class="marker-circle wrong-circle" cx="${x}" cy="${y}" r="21"></circle>`
+        );
+      }
+    }
+  }
+}
+
+els.nextButton.addEventListener("click", newQuestion);
+els.showAnswerButton.addEventListener("click", showAnswers);
+els.intervalHint.addEventListener("change", updateQuestionText);
+els.advancedMode.addEventListener("change", () => {
+  updateAnchorOptions();
+  updateQuestionText();
+});
+els.stringMode.addEventListener("change", () => {
+  if (current) newQuestion();
+});
+els.exerciseApp.addEventListener("change", updateAppPreview);
+
+updateAnchorOptions();
+updateAppPreview();
+</script>
+</body>
+</html>
