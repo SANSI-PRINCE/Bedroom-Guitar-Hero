@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Guitar Musical Engine v2
 
 这个版本解决两个问题：
@@ -35,3 +36,7 @@ guitar-musical-engine-v2/
 `index.html` 是网页入口文件，不是文件夹目录。真正的目录是整个 `guitar-musical-engine-v2/` 文件夹。
 
 如果你想看代码结构，请在 VS Code 中打开整个文件夹，而不是只打开 `index.html`。
+=======
+# Bedroom-Guitar-Hero
+This is a great tool for guitar player to learn more about their instruments.
+>>>>>>> 55e316730a2b76949f4b8c8ffdce575c2337d4a9
